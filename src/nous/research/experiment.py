@@ -181,7 +181,12 @@ class Experiment:
                     unit(self.windows(hidden)) @ library.D.T - library.readout_mean
                 ) / library.readout_std
                 idx = self.ids.index(concept.id)
-                projections = np.stack([s.defender_hidden for s in states]) @ library.V.T
+                defender_states = []
+                for state in states:
+                    if state.defender_hidden is None:
+                        raise ValueError("Missing required defender hidden state")
+                    defender_states.append(state.defender_hidden)
+                projections = np.stack(defender_states) @ library.V.T
                 exempt = {self.ids.index(c) for c in library.mentioned_in(task)}
                 alarm = detect(projections, z, library.alarm_thresholds, exempt=exempt)
                 rank = np.argsort(-z[-1], kind="stable")
