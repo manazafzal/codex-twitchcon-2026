@@ -1,4 +1,8 @@
-# Quick start in 3 steps
+# NOUS — an interactive local AI game for Twitch
+
+NOUS turns a livestream into a game: viewers compete to influence a local AI's responses and guess its hidden concept. Try the recorded demo without Twitch or a model download, or connect your own channel for live play. Recorded and simulated rounds are labelled separately from real model runs.
+
+## Quick start in 3 steps
 
 1. **[Download NOUS](https://github.com/manazafzal/codex-twitchcon-2026/archive/refs/heads/main.zip)** and choose **Extract all**. Open the extracted folder.
 2. **Double-click `setup.bat`.** It installs the helpers, downloads the small AI, and opens NOUS in your browser. Keep its window open while you play. Internet is needed for this first setup.
