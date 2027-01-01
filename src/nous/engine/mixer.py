@@ -98,13 +98,26 @@ class Mixer:
         now = self.clock()
         self._decay(now)
         top = sorted(self._doses.items(), key=lambda item: (-item[1], item[0]))[:3]
-        total = sum(dose for _, dose in top)
-        # Quiet-chat Neutral is reserved first; cap excess also goes to Neutral.
+        total = math.fsum(dose for _, dose in top)
+        # Neutral is the explicit unused activity plus capped excess, not the
+        # difference of rounded probabilities (which can create ghost mass).
         activity = min(1.0, total / self.kappa)
-        shares = {
-            f: min(self.dominance_cap, dose / total) * activity for f, dose in top if total > 0
+        raw = {f: dose / total for f, dose in top} if total > 0 else {}
+        shares = {f: min(self.dominance_cap, share) * activity for f, share in raw.items()}
+        excess = math.fsum(max(0.0, share - self.dominance_cap) for share in raw.values())
+        shares[NEUTRAL] = min(1.0, (1.0 - activity) + activity * excess)
+        # Cooldown records have no effect beyond their 20-second windows.
+        self._history = defaultdict(
+            list,
+            {
+                user: times
+                for user, times in self._history.items()
+                if times and now - times[-1] < 20
+            },
+        )
+        self._passive_last = {
+            user: t for user, t in self._passive_last.items() if now - t < 20
         }
-        shares[NEUTRAL] = max(0.0, 1 - sum(shares.values()))
         beta = self.beta_max * (1 - math.exp(-total / self.kappa))
         users = sorted(self._users.items(), key=lambda item: (-item[1], item[0]))[:5]
         return Tick(shares, beta, users, now)

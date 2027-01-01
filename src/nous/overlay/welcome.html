@@ -1,10 +1,23 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><link rel="icon" href="data:,"><title>NOUS · Let's play</title><link rel="stylesheet" href="welcome.css"><script defer src="welcome.js"></script></head>
-<body><main><header>NOUS <span>Chat meets a mind of its own.</span></header><h1>Can chat change what the AI thinks about?</h1><p class="intro">Pick a team. Give the AI an idea. Watch it try to stay on task.</p>
-<button id="try-demo" class="primary">Try the demo</button><p class="note">A complete round in under 30 seconds. Pretend chat. No Twitch needed.<br>When the AI isn't ready, you'll see a clearly labelled recording.</p>
-<button id="connect-path" class="secondary">Connect my Twitch</button><p id="status" role="status" aria-live="polite">Getting ready...</p>
-<section id="twitch-steps" hidden><h2>Let's connect your chat</h2><ol>
+<body><main>
+<header class="masthead"><div class="wordmark">NOUS</div><span class="kicker">LOCAL AI · LIVE PLAY</span></header>
+<section class="intro-stage" aria-labelledby="welcome-title">
+<div class="orbit" aria-hidden="true"><i></i><i></i><i></i><b></b></div>
+<p class="kicker">THE MIND ATLAS</p><h1 id="welcome-title">Can chat change what the AI thinks about?</h1>
+<p class="intro">Pick a team. Give the AI an idea. Watch it try to stay on task.</p>
+</section>
+<div class="path-grid">
+<section class="panel" aria-labelledby="demo-title"><p class="kicker">01 / START HERE</p>
+<h2 id="demo-title">Explore a round</h2><p class="note">Pretend chat. No Twitch needed. When the AI isn't ready, you'll see a clearly labelled recording.</p>
+<button id="try-demo" class="primary">Try the demo</button></section>
+<section class="panel" aria-labelledby="live-title"><p class="kicker">02 / BROADCAST</p>
+<h2 id="live-title">Play with your chat</h2><p class="note">Connect your channel to use real viewer messages and the local AI.</p>
+<button id="connect-path" class="secondary" aria-expanded="false" aria-controls="twitch-steps">Connect my Twitch</button></section>
+</div>
+<p id="status" class="status" role="status" aria-live="polite">Getting ready...</p>
+<section id="twitch-steps" class="panel setup" hidden><h2>Let's connect your chat</h2><ol>
 <li><h3><span id="app-tick">1.</span> Give NOUS your Twitch app code</h3><div id="app-help"><p>Twitch asks each app for its own free code. <a href="https://dev.twitch.tv/console/apps/create" target="_blank" rel="noopener noreferrer">Create a Twitch app</a>, choose <b>Public</b>, then copy its <b>Client ID</b> here. You don't need a secret. On Twitch's form, pick any name, put <b>http://localhost</b> in Redirect URLs, choose <b>Chat Bot</b> and <b>Public</b>, then Create. Open Manage to copy the Client ID.</p><label>Your app code <input id="app-code" autocomplete="off" spellcheck="false"></label></div></li>
 <li><h3><span id="login-tick">2.</span> Say yes on Twitch</h3><button id="login">Sign in with Twitch</button><div id="device" hidden><p>Your code: <strong id="device-code"></strong></p><a id="device-link" target="_blank" rel="noopener noreferrer">Open Twitch to enter the code</a><p>Keep this page open. We'll notice when you're done.</p></div><p id="login-help"></p></li>
 <li><h3><span id="channel-tick">3.</span> Open your channel</h3><label>Your Twitch channel name <input id="channel" placeholder="Your channel name" autocomplete="off"></label><button id="go-live" disabled>Connect my channel</button><p id="connect-help"></p></li>
 </ol><nav><a href="/overlay/" id="open-game" hidden>Open my game</a> <a href="/control">Open my controls</a></nav><p>Add <b>/overlay/</b> from this address as your OBS browser source, at 1920 × 1080. Type <b>!join</b> in your Twitch chat to try it.</p></section>
-<footer>Nothing to read before playing. Want to peek first? Try the demo above.</footer></main></body></html>
+<footer><span>NOUS / LOCAL GAME</span><span>Real play and recorded demos are labelled separately.</span></footer></main></body></html>

@@ -191,6 +191,7 @@ def test_windows_permission_fallback_and_explicit_download(monkeypatch, tmp_path
     download_model()
     arguments = download.call_args.kwargs
     assert arguments["repo_id"] == "Qwen/Qwen2.5-0.5B-Instruct"
+    assert arguments["revision"] == "7ae557604adf67be50417f59c2c2f167def9a775"
     assert arguments["local_dir"] == tmp_path / "model"
     assert "*.safetensors" in arguments["allow_patterns"]
 

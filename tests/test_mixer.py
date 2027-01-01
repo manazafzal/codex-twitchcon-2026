@@ -108,3 +108,31 @@ def test_answer_freezes_strength_until_next_answer():
 def test_invalid_settings(kwargs):
     with pytest.raises(ValueError):
         Mixer(**kwargs)
+
+
+@pytest.mark.parametrize("counts", [(4, 3, 2), (2, 2, 2), (7, 4, 1), (1, 1, 1)])
+def test_uncapped_active_share_has_no_neutral_rounding_residue(counts):
+    clock = FakeClock()
+    mixer = Mixer(clock=clock)
+    for faction, count in zip(("a", "b", "c"), counts, strict=True):
+        for i in range(count):
+            push(mixer, clock, f"{faction}{i}", faction)
+    tick = mixer.tick()
+    assert tick.shares["Neutral"] == 0.0
+    assert math.fsum(tick.shares.values()) == pytest.approx(1.0, abs=1e-15)
+    assert all(0.0 <= value <= 0.75 for key, value in tick.shares.items() if key != "Neutral")
+
+
+def test_expired_cooldowns_are_purged_without_changing_eligibility():
+    clock = FakeClock()
+    mixer = Mixer(clock=clock)
+    assert push(mixer, clock, "active") == 1
+    assert mixer.push(Push("passive", "ocean", clock(), "SIMULATED"), passive=True) == 0.1
+    clock.advance(19)
+    mixer.tick()
+    assert "active" in mixer._history and "passive" in mixer._passive_last
+    clock.advance(1)
+    mixer.tick()
+    assert not mixer._history and not mixer._passive_last
+    assert push(mixer, clock, "active") == 1
+    assert mixer.push(Push("passive", "ocean", clock(), "SIMULATED"), passive=True) == 0.1

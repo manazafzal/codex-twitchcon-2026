@@ -1,8 +1,61 @@
 # Engine ownership and offline evidence
 
+## System at a glance
+
+NOUS is a local-first game, not a hosted service. The streamer owns the
+session and trained-model weights. The viewer sees only projected game events.
+
+```mermaid
+flowchart LR
+  TW[Twitch messages] --> AD[Input adapters]
+  SIM[Labelled simulation or recording] --> AD
+  CT[Private local controls] --> Q[Typed command queue]
+  AD --> Q
+  Q --> OW[Single session owner]
+  OW --> MOD[Local model backend]
+  MOD --> OW
+  OW --> REC[Local score and replay records]
+  OW --> PRO[Public presentation]
+  PRO --> VIEW[Snapshots and WebSocket overlay]
+```
+
+| Boundary | Source | Responsibility |
+|---|---|---|
+| Entry point | `cli.py`, `server/experience.py` | Choose the recording, simulated or live source; stop the previous owner |
+| Input adapter | `twitch/`, `sim/`, `engine/commands.py` | Normalize commands; preserve source labels |
+| Runtime | `server/session.py`, `engine/` | Sole owner, game rules, fairness, bounded command queue |
+| Inference | `model/`, `concepts/` | Local-only model interface, fitted-library integrity |
+| Presentation | `server/presentation.py`, `server/state.py`, `server/app.py` | Project hidden information, publish fresh snapshots; no game rules in UI |
+| Storage | `server/leaderboard.py`, `replay/` | Local atomic score persistence, explicitly labelled recordings |
+| Browser | `overlay/` | Welcome, private controls and fixed-aspect OBS stage; no model credentials |
+| Verification | `tests/`, `research/`, `docs/REAL_MODEL_RESULTS.md` | Regressions, frozen research evidence, explicit scope |
+
+## Runtime guarantees and limits
+
+| Situation | Contract |
+|---|---|
+| Control command arrives while the bounded queue is full | Reject with HTTP 503 and Retry-After; no queued status is returned |
+| Control requested while the server is stopping | Reject instead of promising a future action |
+| Successful control request | HTTP 202 means queued, not applied; game owner applies at its boundary |
+| Slow overlay | A bounded per-client queue protects the event stream; the client must reconnect for a new snapshot |
+| Expired viewer cooldown | Discard the expired timestamp record; weighted totals decay independently |
+| Uncapped fully active contest | Neutral has exactly zero mass, independent of Python summation implementation |
+| Missing trained-model installation | Use explicitly labelled recorded demo; never silently claim real inference |
+
+The native model cannot be stopped in the middle of arbitrary blocking
+inference by the Python event loop. A model worker or process isolation
+would be required for a hard deadline. Queue limits and local persistence
+are not production availability or audience-scale guarantees.
+
 One `Session.events()` task owns the engine. Chat, local controls and mode requests enqueue frozen typed commands (`Push`, `SetMode`, `Control`, `Guess`, `Rank`). The owner drains them at safe boundaries; model execution remains on one worker. A second consumer is rejected. Public mixer properties and `hold()` replace external access to implementation state. Producer failures log a generic diagnostic, emit the existing `connection` event with error status, and restart with bounded backoff. The overlay restores connection state from snapshots.
 
 ## Local model and library
+
+Explicit setup pins the upstream [Qwen revision](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct/tree/7ae557604adf67be50417f59c2c2f167def9a775)
+to `7ae557604adf67be50417f59c2c2f167def9a775`. Runtime still reads local files only.
+This does not establish that a historical report used that exact checkpoint:
+the reported library includes its digest but does not record the checkpoint commit.
+Custom local model folders remain the owner's responsibility.
 
 The trained backend accepts the supported Qwen2.5 identifiers or a locally provisioned path. Transformers loads local files only, on CPU by default (`NOUS_DEVICE` can override it). Setup, Connect and `nous run` share `~/.config/nous/model`; `NOUS_MODEL_PATH` or the CLI model-path option can choose another local folder. The committed `library/nous-fitted.npz` is the default, with a saved `~/.config/nous/concepts.npz` taking precedence. Hook outputs use zero-based layers: injection 16, defender 17, readout 20, additional probe 22. Prefill and subsequent positions receive the same injection policy; absolute position zero is excluded from modification and text statistics. Zero injection bypasses arithmetic, preserving logits exactly. TinyBackend keeps a shorter equivalent architecture for CI.
 

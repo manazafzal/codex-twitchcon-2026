@@ -106,6 +106,8 @@ class Browser:
             condition = (
                 "!!window.NOUS_WELCOME_READY"
                 if self.path.startswith("/welcome")
+                else "!!window.NOUS_CONTROL_READY"
+                if self.path.startswith("/control")
                 else "!!window.NousOverlay?.fixture"
             )
             if await self.evaluate(condition):

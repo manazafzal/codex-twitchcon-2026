@@ -12,7 +12,7 @@ function colour(id){if(!colours.has(id))colours.set(id,palette[colours.size%pale
 function later(fn,seconds){jobs.push({at:time+seconds,fn});}
 function renderConnection(){$('connection').hidden=overlayConnected&&twitchState==='connected'&&engineState==='connected';text('connection',['revoked','auth_required'].includes(twitchState)?'SIGN IN AGAIN':engineState==='error'?'AI RESTARTING':'RECONNECTING');}
 function text(id,value){$(id).textContent=value;}
-function resize(){const s=Math.min(innerWidth/1920,innerHeight/1080);$('stage').style.transform=`scale(${s})`;}
+function resize(){const s=Math.min(innerWidth/1920,innerHeight/1080), stage=$('stage');stage.style.left=`${(innerWidth-1920*s)/2}px`;stage.style.top=`${(innerHeight-1080*s)/2}px`;stage.style.transform=`scale(${s})`;}
 addEventListener('resize',resize);resize();document.body.classList.toggle('transparent',params.get('bg')==='transparent');
 // Only text nodes and local formatting elements: model text never becomes HTML.
 function markdown(target,parts,animate=false){

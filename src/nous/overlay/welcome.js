@@ -11,8 +11,8 @@ async function poll(){try{const s=await call('welcome');ready=true;$('status').t
  if(s.status==='live'){tick('channel-tick');$('open-game').hidden=false;$('go-live').textContent='Connected ✓';$('connect-help').textContent='Your chat is ready. Open the game and try !join.';}
  }catch(error){$('status').textContent='Open NOUS with setup.bat or nous start to unlock this page. '+error.message;}
  timer=setTimeout(poll,1200);}
-$('try-demo').onclick=async()=>{try{if(!ready)throw Error('Wait a moment while NOUS opens.');await call('demo',{});location.assign('/overlay/');}catch(error){$('status').textContent=error.message;}};
-$('connect-path').onclick=()=>{$('twitch-steps').hidden=false;$('twitch-steps').scrollIntoView({behavior:'smooth'});};
+$('try-demo').onclick=async()=>{const button=$('try-demo');button.disabled=true;try{if(!ready)throw Error('Wait a moment while NOUS opens.');await call('demo',{});location.assign('/overlay/');}catch(error){$('status').textContent=error.message;button.disabled=false;}};
+$('connect-path').onclick=()=>{const steps=$('twitch-steps');steps.hidden=!steps.hidden;$('connect-path').setAttribute('aria-expanded',String(!steps.hidden));if(!steps.hidden)steps.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});};
 $('login').onclick=async()=>{try{await call('login',{app_code:$('app-code').value});$('status').textContent='Opening Twitch sign-in...';}catch(error){$('login-help').textContent=error.message;}};
 $('go-live').onclick=async()=>{try{await call('connect',{channel:$('channel').value});$('go-live').disabled=true;$('connect-help').textContent='Getting your game ready. You can try the recording while you wait.';}catch(error){$('connect-help').textContent=error.message;}};
 async function boot(){const token=location.hash.slice(1);history.replaceState(null,'',location.pathname);if(token){try{const response=await fetch('/api/bootstrap',{method:'POST',headers:{Authorization:`Bearer ${token}`}});if(!response.ok)throw Error('Please open NOUS again from setup.bat.');}catch(error){$('status').textContent=error.message;return;}}await poll();window.NOUS_WELCOME_READY=true;}
