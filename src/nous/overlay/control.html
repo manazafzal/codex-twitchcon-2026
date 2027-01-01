@@ -2,10 +2,11 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer"><link rel="icon" href="data:,"><title>NOUS · broadcaster controls</title>
 <link rel="stylesheet" href="welcome.css"><script defer src="control.js"></script></head>
-<body><main><header class="masthead"><div class="wordmark">NOUS</div><span class="kicker">PRIVATE LOCAL CONTROLS</span></header>
+<body class="console"><main><header class="masthead"><div class="wordmark">NOUS</div><span class="kicker">PRIVATE LOCAL CONTROLS</span></header>
 <div class="console-heading"><p class="kicker">BROADCASTER CONSOLE</p><h1>Manage the game.</h1>
 <p id="control-help" class="note">Paste the random token printed in this run's console. The token stays in this page's memory.</p></div>
 <label id="token-entry">Control token <input id="token" type="password" autocomplete="off" spellcheck="false"></label>
+<p id="status" class="status" role="status" aria-live="polite">Ready.</p>
 <div class="control-grid">
 <section class="panel"><p class="kicker">01 / ROUND</p><h2>Start a round</h2>
 <p class="note">Press R here to start a round.</p><button id="round" class="primary">Start a round (R)</button></section>
@@ -19,5 +20,4 @@
 <p class="note">Use the game view in OBS at 1920 × 1080. Keep this control page private.</p>
 <nav aria-label="Output"><a class="button-link" href="/overlay/">Open overlay</a><a href="/welcome.html">Setup</a></nav></section>
 </div>
-<p id="status" class="status" role="status" aria-live="polite">Ready.</p>
 <footer><span>NOUS / LOCAL GAME</span><span>Commands are queued and applied at game boundaries.</span></footer></main></body></html>
