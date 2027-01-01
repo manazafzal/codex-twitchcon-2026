@@ -4,10 +4,12 @@ import asyncio
 import base64
 import os
 import shutil
+import signal
 import struct
 import subprocess
 import tempfile
 import zlib
+from contextlib import AsyncExitStack, suppress
 from pathlib import Path
 
 import aiohttp
@@ -17,6 +19,80 @@ from aiohttp.test_utils import TestServer
 from nous.server.app import create_app
 
 CHROME = shutil.which("chromium") or shutil.which("google-chrome")
+STARTUP_SECONDS = 45
+
+
+async def wait_for_devtools_port(portfile, process, deadline):
+    """Wait for a complete port announcement, not just the presence of a file."""
+    loop = asyncio.get_running_loop()
+    while True:
+        if (code := process.poll()) is not None:
+            raise RuntimeError(f"Chrome exited during startup (exit code {code})")
+        try:
+            lines = portfile.read_text().splitlines()
+            if len(lines) >= 2 and lines[1].startswith("/devtools/browser/"):
+                port = int(lines[0])
+                if 0 < port <= 65535:
+                    return port
+        except (FileNotFoundError, ValueError):
+            # Chrome can create the file before it finishes writing both lines.
+            pass
+        remaining = deadline - loop.time()
+        if remaining <= 0:
+            raise RuntimeError("Chrome startup timed out waiting for a complete DevToolsActivePort")
+        await asyncio.sleep(min(0.05, remaining))
+
+
+async def connect_devtools(http, port, process, deadline):
+    """Retry only the local transport bootstrap, before any functional check."""
+    loop = asyncio.get_running_loop()
+    last_error = "no page target announced"
+    while (remaining := deadline - loop.time()) > 0:
+        if (code := process.poll()) is not None:
+            raise RuntimeError(f"Chrome exited during DevTools connection (exit code {code})")
+        try:
+            async with asyncio.timeout(min(5, remaining)):
+                async with http.get(f"http://127.0.0.1:{port}/json/list") as response:
+                    response.raise_for_status()
+                    targets = await response.json()
+                page = next((target for target in targets if target.get("type") == "page"), None)
+                if page and page.get("webSocketDebuggerUrl"):
+                    return await http.ws_connect(page["webSocketDebuggerUrl"])
+        except (aiohttp.ClientError, TimeoutError, ValueError) as exc:
+            last_error = type(exc).__name__
+        await asyncio.sleep(min(0.05, max(0, deadline - loop.time())))
+    raise RuntimeError(f"Chrome DevTools connection timed out ({last_error})")
+
+
+async def stop_browser(process):
+    """Reap the owned browser, including its isolated POSIX process group."""
+
+    def send(force=False):
+        if os.name == "posix":
+            with suppress(ProcessLookupError):
+                os.killpg(process.pid, signal.SIGKILL if force else signal.SIGTERM)
+        elif process.poll() is None:
+            (process.kill if force else process.terminate)()
+
+    send()
+    try:
+        await asyncio.to_thread(process.wait, timeout=5)
+    except subprocess.TimeoutExpired:
+        send(force=True)
+        await asyncio.to_thread(process.wait, timeout=5)
+    finally:
+        # A browser wrapper may exit before its renderer children.
+        if os.name == "posix":
+            send(force=True)
+
+
+def stderr_tail(path):
+    try:
+        with path.open("rb") as stream:
+            stream.seek(max(0, path.stat().st_size - 4096))
+            return stream.read().decode("utf-8", errors="replace").strip()
+    except OSError:
+        return ""
 
 
 class Browser:
@@ -37,11 +113,25 @@ class Browser:
     async def __aenter__(self):
         if not CHROME:
             raise RuntimeError("Chrome is unavailable")
+        self.stack = AsyncExitStack()
+        try:
+            return await self.start()
+        except BaseException as exc:
+            if hasattr(self, "stderr_path") and (tail := stderr_tail(self.stderr_path)):
+                exc.add_note(f"Chrome stderr (last 4096 bytes):\n{tail}")
+            await self.stack.aclose()
+            raise
+
+    async def start(self):
         self.temp = tempfile.TemporaryDirectory(prefix="nous-chrome-", ignore_cleanup_errors=True)
+        self.stack.callback(self.temp.cleanup)
         self.server = TestServer(self.app_factory())
+        self.stack.push_async_callback(self.server.close)
         await self.server.start_server()
-        self.process = await asyncio.to_thread(
-            subprocess.Popen,
+        self.stderr_path = Path(self.temp.name) / "chrome-stderr.log"
+        stderr = self.stack.enter_context(self.stderr_path.open("wb"))
+        # Popen is short and synchronous; register cleanup before the next await.
+        self.process = subprocess.Popen(  # noqa: ASYNC220 - register cleanup before awaiting
             [
                 CHROME,
                 "--headless=new",
@@ -73,20 +163,17 @@ class Browser:
                 "about:blank",
             ],
             stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
+            stderr=stderr,
+            start_new_session=os.name == "posix",
         )
+        self.stack.push_async_callback(stop_browser, self.process)
+        deadline = asyncio.get_running_loop().time() + STARTUP_SECONDS
         portfile = Path(self.temp.name) / "DevToolsActivePort"
-        for _ in range(200):
-            if portfile.exists():
-                break
-            if self.process.poll() is not None:
-                raise RuntimeError("Chrome exited during startup")
-            await asyncio.sleep(0.05)
-        port = portfile.read_text().splitlines()[0]
+        port = await wait_for_devtools_port(portfile, self.process, deadline)
         self.http = aiohttp.ClientSession()
-        async with self.http.get(f"http://127.0.0.1:{port}/json/list") as response:
-            targets = await response.json()
-        self.ws = await self.http.ws_connect(targets[0]["webSocketDebuggerUrl"])
+        self.stack.push_async_callback(self.http.close)
+        self.ws = await connect_devtools(self.http, port, self.process, deadline)
+        self.stack.push_async_callback(self.ws.close)
         await self.call("Runtime.enable")
         await self.call("Log.enable")
         await self.call("Page.enable")
@@ -102,23 +189,19 @@ class Browser:
         )
         url = str(self.server.make_url(self.path).with_query(self.query))
         await self.call("Page.navigate", url=url)
-        for _ in range(200):
-            condition = (
-                "!!window.NOUS_WELCOME_READY"
-                if self.path.startswith("/welcome")
-                else "!!window.NOUS_CONTROL_READY"
-                if self.path.startswith("/control")
-                else "!!window.NousOverlay?.fixture"
-            )
-            if await self.evaluate(condition):
-                break
-            await asyncio.sleep(0.025)
-        else:
-            state = await self.evaluate(
-                "({url:location.href,body:document.body?.textContent,scripts:Array.from(document.scripts).map(s=>s.src),ui:!!window.NousOverlay,trace:!!window.NOUS_TRACES})"
-            )
-            await self.__aexit__()
-            raise RuntimeError(f"Fixture did not start: {self.errors} {state}")
+        condition = (
+            "!!window.NOUS_WELCOME_READY"
+            if self.path.startswith("/welcome")
+            else "!!window.NOUS_CONTROL_READY"
+            if self.path.startswith("/control")
+            else "!!window.NousOverlay?.fixture"
+        )
+        try:
+            async with asyncio.timeout(30):
+                while not await self.evaluate(condition):
+                    await asyncio.sleep(0.025)
+        except TimeoutError as exc:
+            raise RuntimeError(f"Fixture did not start in 30 seconds: {self.errors}") from exc
         await self.evaluate(
             "Promise.all([document.fonts.load('56px Cormorant'),document.fonts.load('20px Plex')]).then(()=>true)",
             await_promise=True,
@@ -128,25 +211,26 @@ class Browser:
     async def call(self, method, **params):
         self.counter += 1
         request_id = self.counter
-        await self.ws.send_json({"id": request_id, "method": method, "params": params})
-        while True:
-            message = await self.ws.receive_json()
-            if (
-                message.get("method") == "Log.entryAdded"
-                and message["params"]["entry"]["level"] == "error"
-            ):
-                self.errors.append(message["params"]["entry"])
-            if message.get("method") == "Runtime.exceptionThrown":
-                self.errors.append(message["params"]["exceptionDetails"])
-            if (
-                message.get("method") == "Runtime.consoleAPICalled"
-                and message["params"]["type"] == "error"
-            ):
-                self.errors.append(message["params"])
-            if message.get("id") == request_id:
-                if "error" in message:
-                    raise RuntimeError(message["error"])
-                return message.get("result", {})
+        async with asyncio.timeout(60):
+            await self.ws.send_json({"id": request_id, "method": method, "params": params})
+            while True:
+                message = await self.ws.receive_json()
+                if (
+                    message.get("method") == "Log.entryAdded"
+                    and message["params"]["entry"]["level"] == "error"
+                ):
+                    self.errors.append(message["params"]["entry"])
+                if message.get("method") == "Runtime.exceptionThrown":
+                    self.errors.append(message["params"]["exceptionDetails"])
+                if (
+                    message.get("method") == "Runtime.consoleAPICalled"
+                    and message["params"]["type"] == "error"
+                ):
+                    self.errors.append(message["params"])
+                if message.get("id") == request_id:
+                    if "error" in message:
+                        raise RuntimeError(message["error"])
+                    return message.get("result", {})
 
     async def evaluate(self, expression, await_promise=False):
         result = await self.call(
@@ -166,12 +250,7 @@ class Browser:
         return base64.b64decode(result["data"])
 
     async def __aexit__(self, *args):
-        await self.ws.close()
-        await self.http.close()
-        self.process.terminate()
-        await asyncio.to_thread(self.process.wait)
-        self.temp.cleanup()
-        await self.server.close()
+        await self.stack.aclose()
 
 
 def pixels(png):
