@@ -10,6 +10,21 @@
 
 NOUS turns a livestream into a game: viewers compete to influence a local AI's responses and guess its hidden concept. Try the recorded demo without Twitch or a model download, or connect your own channel for live play. Recorded and simulated rounds are labelled separately from real model runs.
 
+## Review the project
+
+| Start here | What it shows |
+|---|---|
+| [Architecture and runtime contracts](docs/architecture.md) | Model, session owner, presentation and storage boundaries |
+| [Streamer guide](docs/streamer-guide.md) | Setup, gameplay and OBS |
+| [Research report](docs/paper.md) | Preregistered experiments and unrun evidence |
+| [Reported real-model checks](docs/REAL_MODEL_RESULTS.md) | Supplied CPU results and their limitations |
+| [CI](https://github.com/manazafzal/codex-twitchcon-2026/actions) | Actual automated checks |
+
+The optional trained model is not downloaded by the automated tests.
+The CPU-only CI environment uses the committed [dependency constraints](requirements/ci.txt).
+For an installed-package check, run `python -m pip install -c requirements/ci.txt '.[dev]'`
+in a fresh Python 3.11 environment, followed by `make check`.
+
 ## Meet NOUS
 
 Chat tries to make an AI think about a team's idea. The AI tries to stay on task. Guess its hidden thought to win points. **NOUS** is the Greek word for mind.

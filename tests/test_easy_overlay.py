@@ -317,3 +317,79 @@ def test_history_titles_follow_readout_and_survive_reconnect(monkeypatch):
             assert not browser.errors
 
     asyncio.run(run())
+
+
+@pytest.mark.parametrize("width,height", [(1440, 900), (390, 844)])
+def test_welcome_and_control_responsive_and_keyboard_visible(width, height, monkeypatch, tmp_path):
+    from nous.server.app import create_app
+
+    monkeypatch.setenv("NOUS_DATA_DIR", str(tmp_path))
+
+    async def run():
+        async with Browser(
+            "", width, height,
+            app_factory=lambda: make_experience_app(token="test-run", experience=Experience()),
+            path="/welcome.html#test-run",
+        ) as browser:
+            assert await browser.evaluate(
+                "document.body.scrollWidth===innerWidth&&document.documentElement.scrollWidth===innerWidth"
+            )
+            assert await browser.evaluate(
+                "document.getElementById('connect-path').getAttribute('aria-expanded')==='false'"
+            )
+            await browser.evaluate("document.getElementById('connect-path').click()")
+            assert await browser.evaluate(
+                "!document.getElementById('twitch-steps').hidden&&"
+                "document.getElementById('connect-path').getAttribute('aria-expanded')==='true'"
+            )
+            await browser.evaluate("document.getElementById('connect-path').focus()")
+            assert await browser.evaluate(
+                "document.activeElement.id==='connect-path'&&"
+                "document.getElementById('connect-path').getBoundingClientRect().height>=44"
+            )
+            assert not browser.errors
+        switches = []
+        async with Browser(
+            "", width, height,
+            app_factory=lambda: create_app(control_token="test-run", switch_mode=switches.append),
+            path="/control#test-run",
+        ) as browser:
+            assert await browser.evaluate("location.hash===''")
+            assert await browser.evaluate("document.documentElement.scrollWidth===innerWidth")
+            assert await browser.evaluate(
+                "[...document.querySelectorAll('button')].every(b=>b.getBoundingClientRect().height>=44)"
+            )
+            assert await browser.evaluate(
+                "document.querySelector('a.button-link').getAttribute('href')==='/overlay/'"
+            )
+            await browser.evaluate("document.querySelector('[data-mode=war]').click()")
+            for _ in range(40):
+                if switches:
+                    break
+                await asyncio.sleep(0.025)
+            assert switches == ["war"]
+            for _ in range(40):
+                if await browser.evaluate("document.getElementById('status').textContent.includes('queued')"):
+                    break
+                await asyncio.sleep(0.025)
+            assert await browser.evaluate(
+                "document.getElementById('status').textContent.startsWith('Command queued.')"
+            )
+            assert not browser.errors
+
+    asyncio.run(run())
+
+
+def test_overlay_centers_non_16_by_9_without_stretching(monkeypatch):
+    monkeypatch.setenv("NOUS_DEV_FIXTURES", "1")
+
+    async def run():
+        async with Browser("manual&scale=.5&nogl", 1440, 900) as browser:
+            bounds = await browser.evaluate(
+                "(()=>{const b=document.getElementById('stage').getBoundingClientRect();"
+                "return {x:b.x,y:b.y,width:b.width,height:b.height};})()"
+            )
+            assert bounds == pytest.approx({"x": 0, "y": 45, "width": 1440, "height": 810})
+            assert not browser.errors
+
+    asyncio.run(run())

@@ -100,3 +100,38 @@ def test_state_history_panels_and_safe_copy():
     state.apply(Token(0, "before", None, {"scores": {}, "top": None, "margin": 0}, None))
     state.apply(Mode("attack", True, "Tea.", 5, panel="on"))
     assert state.data["panels"]["off"][0]["text"] == "before"
+
+
+def test_busy_control_queue_returns_explicit_retry_and_never_claims_queued():
+    async def run():
+        queue = asyncio.Queue(maxsize=1)
+        queue.put_nowait("existing")
+        app = create_app(
+            control_token="private",
+            switch_mode=queue.put_nowait,
+            set_immune=queue.put_nowait,
+            start_round=lambda: queue.put_nowait("start"),
+        )
+        async with TestClient(TestServer(app)) as client:
+            headers = {"Authorization": "Bearer private"}
+            for path, body in (
+                ("mode", {"mode": "war"}),
+                ("immune", {"enabled": True}),
+                ("round", {}),
+            ):
+                response = await client.post("/api/" + path, json=body, headers=headers)
+                assert response.status == 503
+                assert response.headers["Retry-After"] == "2"
+                assert "busy" in await response.text()
+                assert queue.qsize() == 1
+            assert queue.get_nowait() == "existing"
+            response = await client.post("/api/round", json={}, headers=headers)
+            assert response.status == 202
+            assert await response.json() == {"status": "queued"}
+            assert queue.get_nowait() == "start"
+            app[APP_KEY].closing = True
+            response = await client.post("/api/round", json={}, headers=headers)
+            assert response.status == 503
+            assert queue.empty()
+
+    asyncio.run(run())

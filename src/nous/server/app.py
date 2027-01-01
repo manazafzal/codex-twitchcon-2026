@@ -163,6 +163,19 @@ class Server:
         if not local or not secrets.compare_digest(supplied, self.control_token):
             raise web.HTTPForbidden(text="Local broadcaster token required")
 
+    def enqueue_control(self, action: Callable[[], None]) -> None:
+        """Reject busy or stopping sessions without claiming a command was queued."""
+        if self.closing:
+            raise web.HTTPServiceUnavailable(text="The game is stopping. Reopen NOUS.")
+        try:
+            action()
+        except asyncio.QueueFull as exc:
+            log.warning("Broadcaster command queue is full; request withheld")
+            raise web.HTTPServiceUnavailable(
+                text="The game is busy. Wait for the current answer and try again.",
+                headers={"Retry-After": "2"},
+            ) from exc
+
     async def api_mode(self, request: web.Request) -> web.Response:
         self.authorize(request)
         try:
@@ -174,7 +187,8 @@ class Server:
             raise web.HTTPBadRequest(text="Unknown mode")
         if self.switch_mode is None:
             raise web.HTTPConflict(text="Mode changes unavailable during frame replay")
-        self.switch_mode(mode)
+        switch_mode = self.switch_mode
+        self.enqueue_control(lambda: switch_mode(mode))
         return web.json_response({"mode": mode, "status": "queued"}, status=202)
 
     async def api_immune(self, request: web.Request) -> web.Response:
@@ -188,14 +202,15 @@ class Server:
             raise web.HTTPBadRequest(text="Expected an enabled boolean") from exc
         if self.set_immune is None:
             raise web.HTTPConflict(text="Immune controls unavailable during replay")
-        self.set_immune(enabled)
+        set_immune = self.set_immune
+        self.enqueue_control(lambda: set_immune(enabled))
         return web.json_response({"enabled": enabled, "status": "queued"}, status=202)
 
     async def api_round(self, request: web.Request) -> web.Response:
         self.authorize(request)
         if self.start_round is None:
             raise web.HTTPConflict(text="Open a demo or live game first.")
-        self.start_round()
+        self.enqueue_control(self.start_round)
         return web.json_response({"status": "queued"}, status=202)
 
 
@@ -309,6 +324,7 @@ def create_app(
         )
 
     async def close_sockets(application: web.Application) -> None:
+        server.closing = True
         await asyncio.gather(
             *(ws.close(code=1001, message=b"Server shutdown") for ws in list(server.clients)),
             return_exceptions=True,

@@ -2,6 +2,7 @@ import asyncio
 import hashlib
 import json
 import sys
+import sysconfig
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -35,7 +36,9 @@ def test_fresh_clone_uses_exact_supplied_library_and_preserves_custom_override(
 ):
     monkeypatch.chdir(fresh_home)
     bundled = config.bundled_library_path()
-    assert bundled == ROOT / "library/nous-fitted.npz"
+    source = Path(config.__file__).resolve().parents[2] / "library/nous-fitted.npz"
+    installed = Path(sysconfig.get_path("data")) / "share/nous/nous-fitted.npz"
+    assert bundled == (source if source.is_file() else installed)
     assert hashlib.sha256(bundled.read_bytes()).hexdigest() == SUPPLIED_SHA256
     assert config.library_path() == bundled
     library = ConceptLibrary.load(bundled)
@@ -219,3 +222,23 @@ def test_eval_also_defaults_to_the_shipped_fitted_library(fresh_home, monkeypatc
     assert calls[0].hash == ConceptLibrary.load(config.bundled_library_path()).hash
     monkeypatch.setenv("NOUS_MODEL_PATH", "")
     assert config.model_dir() == fresh_home / "model"
+
+
+def test_library_resolution_prefers_checkout_then_installed_data(monkeypatch, tmp_path):
+    import shutil
+
+    checkout = tmp_path / "checkout"
+    module = checkout / "src/nous/config.py"
+    source = checkout / "library/nous-fitted.npz"
+    installed = tmp_path / "prefix/share/nous/nous-fitted.npz"
+    for path in (module, source, installed):
+        path.parent.mkdir(parents=True, exist_ok=True)
+    module.touch()
+    shutil.copyfile(ROOT / "library/nous-fitted.npz", source)
+    shutil.copyfile(source, installed)
+    monkeypatch.setattr(config, "__file__", str(module))
+    monkeypatch.setattr(config.sysconfig, "get_path", lambda _: str(tmp_path / "prefix"))
+    assert config.bundled_library_path() == source
+    source.unlink()
+    assert config.bundled_library_path() == installed
+    assert hashlib.sha256(installed.read_bytes()).hexdigest() == SUPPLIED_SHA256

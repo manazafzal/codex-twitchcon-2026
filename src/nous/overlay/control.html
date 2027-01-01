@@ -1,13 +1,23 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NOUS · broadcaster controls</title>
-<style>
-body { background: #0B0F1A; color: #F5F7FA; font: 20px/1.5 system-ui,sans-serif; max-width: 760px; margin: 60px auto; padding: 24px; }
-h1 { color: #56B4E9; } input, button { font: inherit; padding: 12px; margin: 6px; border: 1px solid #6C7D99; border-radius: 8px; color: #F5F7FA; background: #172139; }
-input { width: calc(100% - 40px); } button { cursor: pointer; } #status { min-height: 60px; }
-</style><script defer src="control.js"></script></head>
-<body><h1>NOUS</h1><p id="control-help">Broadcaster controls · paste the random token printed in this run's console. The token stays in this page's memory.</p>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer"><link rel="icon" href="data:,"><title>NOUS · broadcaster controls</title>
+<link rel="stylesheet" href="welcome.css"><script defer src="control.js"></script></head>
+<body class="console"><main><header class="masthead"><div class="wordmark">NOUS</div><span class="kicker">PRIVATE LOCAL CONTROLS</span></header>
+<div class="console-heading"><p class="kicker">BROADCASTER CONSOLE</p><h1>Manage the game.</h1>
+<p id="control-help" class="note">Paste the random token printed in this run's console. The token stays in this page's memory.</p></div>
 <label id="token-entry">Control token <input id="token" type="password" autocomplete="off" spellcheck="false"></label>
-<button id="round">Start a round (R)</button><p>Choose a game:</p><nav><button data-mode="war">Team round</button><button data-mode="attack">Defence challenge</button><button data-mode="telepathy">Guess the thought</button></nav>
-<p>Defence</p><button id="immune-on">Defence on</button><button id="immune-off">Defence off</button>
-<p>Hotkeys: <b>R</b> starts a round. Press <b>I</b> here to toggle defence. During a challenge, changes wait for the next team round.</p>
-<p id="status" role="status">Ready.</p><a href="/" style="color:#56B4E9">Open overlay</a></body></html>
+<p id="status" class="status" role="status" aria-live="polite">Ready.</p>
+<div class="control-grid">
+<section class="panel"><p class="kicker">01 / ROUND</p><h2>Start a round</h2>
+<p class="note">Press R here to start a round.</p><button id="round" class="primary">Start a round (R)</button></section>
+<section class="panel"><p class="kicker">02 / MODE</p><h2>Choose a game</h2>
+<nav aria-label="Game mode"><button data-mode="war">Team round</button><button data-mode="attack">Defence challenge</button>
+<button data-mode="telepathy">Guess the thought</button></nav></section>
+<section class="panel"><p class="kicker">03 / DEFENCE</p><h2>Neural Immune System</h2>
+<div class="action-row"><button id="immune-on">Defence on</button><button id="immune-off">Defence off</button></div>
+<p class="note">Press I here to toggle. During a challenge, changes wait for the next team round.</p></section>
+<section class="panel"><p class="kicker">04 / OUTPUT</p><h2>Stream overlay</h2>
+<p class="note">Use the game view in OBS at 1920 × 1080. Keep this control page private.</p>
+<nav aria-label="Output"><a class="button-link" href="/overlay/">Open overlay</a><a href="/welcome.html">Setup</a></nav></section>
+</div>
+<footer><span>NOUS / LOCAL GAME</span><span>Commands are queued and applied at game boundaries.</span></footer></main></body></html>
