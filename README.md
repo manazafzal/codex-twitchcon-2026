@@ -1,6 +1,6 @@
 # Quick start in 3 steps
 
-1. **[Download NOUS](https://github.com/manazafzal/codex-twitchcon-2026/archive/refs/heads/main.zip)** and choose **Extract all**. Open the extracted folder.
+1. **[Download NOUS](https://github.com/manazafzal/nous-local-ai-game/archive/refs/heads/main.zip)** and choose **Extract all**. Open the extracted folder.
 2. **Double-click `setup.bat`.** It installs the helpers, downloads the small AI, and opens NOUS in your browser. Keep its window open while you play. Internet is needed for this first setup.
 3. **Click “Try the demo”.** Watch a full round in under 30 seconds. No Twitch login needed. If the AI isn't ready, NOUS clearly shows a recorded round with pretend chat.
 
@@ -18,7 +18,7 @@ NOUS turns a livestream into a game: viewers compete to influence a local AI's r
 | [Streamer guide](docs/streamer-guide.md) | Setup, gameplay and OBS |
 | [Research report](docs/paper.md) | Preregistered experiments and unrun evidence |
 | [Reported real-model checks](docs/REAL_MODEL_RESULTS.md) | Supplied CPU results and their limitations |
-| [CI](https://github.com/manazafzal/codex-twitchcon-2026/actions) | Actual automated checks |
+| [CI](https://github.com/manazafzal/nous-local-ai-game/actions) | Actual automated checks |
 
 The optional trained model is not downloaded by the automated tests.
 The CPU-only CI environment uses the committed [dependency constraints](requirements/ci.txt).
